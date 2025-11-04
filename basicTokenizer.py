@@ -1,3 +1,5 @@
+import json
+import base64
 
 class BasicTokenizer:
     def __init__(self):
@@ -30,9 +32,57 @@ class BasicTokenizer:
         
         
         return ids, self.vocab
+    
+    def save(self, file_path = r'./model.json'):
+        '''
+        Saves the merges and vocab dictionaries to local storage.
+        The model saved as a JSON file.
+        '''
 
+        # This step convert tuple keys to strings 
+        merges_str_keys = {str(k): v for k, v in self.merges.items()}
+
+        # This step convert Byte value in vocab to strings
+        vocab_b64_value = {k: base64.b64encode(v).decode('utf-8') 
+                           for k, v in self.vocab.items()}
+
+        model_data = {
+            "merges": merges_str_keys,
+            "vocab" : vocab_b64_value
+        }
+
+        with open(file_path, 'w') as f:
+            json.dump(model_data, f, indent=2)
+            # indent specifies the number of spaces to use for indentation
+        print(f"Tokenizer saved to {file_path}")
+    
+    @classmethod
+    def load_json(cls,file_path):
+        '''
+        Loads a tokenizer from a JSON file.
+        '''
+        tokenizer = cls()
+        with open(file_path, 'r') as f:
+            model_data = json.load(f)
+
+        # Convert strings keys back to tuples for merges
+        merges_tuple_keys = {eval(k): v for k,v in model_data["merges"].items()}
+
+        # Convert base64 strings back to bytes for vocab
+        vocab_Byte_values = {int(k) : base64.b64decode(v) for k,v in model_data["vocab"].items()}
+
+        tokenizer.merges = merges_tuple_keys
+        tokenizer.vocab = vocab_Byte_values
+        print(f"Tokenizer loaded from {file_path}")
+        return tokenizer
+
+        
 
     def encode(self, text):
+        '''
+        Use the pre-trained model dictionary to encode text
+        text : string 
+        '''
         merges = self.merges
         tokens = list(text.encode("utf-8"))
         while len(tokens) >= 2:
@@ -45,14 +95,19 @@ class BasicTokenizer:
         return tokens
 
     def decode(self, ids):
+        '''
+        ids : [int, int, ...]
+        '''
         vocab = self.vocab
         tokens = b"".join(vocab[idx] for idx in ids)
-        text = tokens.decode("utf-8", errors="replace")
+        return tokens.decode("utf-8", errors="replace")
+        
 
     def get_stats(self, ids):
         '''
         input a list of number tokens, count the occur times of every pair 
-        return {(pair) : times}  
+        ids : [int, int, ...]
+        return : {(pair) : times}  
         '''
         stats = {}
         pairs = zip(ids, ids[1:])
@@ -76,9 +131,16 @@ class BasicTokenizer:
 
 
 if __name__ == '__main__':
-    basicToken = BasicTokenizer()
-    with open(r'taylorswift.txt', 'r', encoding='utf-8') as f:
-        text = f.read()
-    ids, vocab = basicToken.train(text, 400)
+    # basicToken = BasicTokenizer()
+    # with open(r'taylorswift.txt', 'r', encoding='utf-8') as f:
+    #     text = f.read()
+    # ids, vocab = basicToken.train(text, 400)
+
+    # basicToken.save()
+
+    testTokenizer = BasicTokenizer.load_json('./model.json')
+    test_s = testTokenizer.decode(testTokenizer.encode("Hello, my name is Danny. 🔭 I’m currently learning Machine Learning and Deep Learning."))
+    print(test_s)
+
 
 
